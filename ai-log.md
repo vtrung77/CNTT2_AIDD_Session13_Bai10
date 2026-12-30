@@ -1,47 +1,16 @@
-# AI Work Log — S13 Bài 09 (Tách phần lịch ra file riêng)
+# Nhật ký giao việc — Session 13 Bài 10
 
-## Thông tin chung
-- **Dự án:** `starter-booking-app`
-- **Mục tiêu:** Viết characterization tests cho các route đặt/hủy/đổi giờ lịch, sau đó refactor tách toàn bộ logic xử lý lịch từ `server/index.js` sang `server/bookings.js` mà không làm thay đổi bất kỳ hành vi nào của API.
-- **Nguyên tắc tuân thủ:** Commit test trước commit refactor; không sửa file test trong commit refactor; không sửa các hành vi lạ phát hiện trong code cũ (chỉ ghi nhận vào `answers.md`); đảm bảo `.gitignore` loại trừ `node_modules/`, `.env` và file nhạy cảm.
+## 1. Lời giao đã dùng
 
----
+| Lần | Lời giao (chép nguyên văn) | Agent trả về gì | Bạn kiểm thế nào |
+|---|---|---|---|
+| 1 | Đọc kỹ yêu cầu tính năng lọc phòng theo số người trong `ex10/docs/feature-request.md` trên dự án `starter-booking-app`. 1. Triển khai đầy đủ tính năng theo đúng mô tả... 2. Chạy toàn bộ test hiện có (và test mới nếu bạn viết), lưu kết quả vào `evidence/test-after-feature.txt`. 3. Kiểm tra `.gitignore`... 4. Commit `feat: add room capacity filter`. 5. In ra mã hash và dừng lại. | Triển khai `src/roomFilter.js`, cập nhật `GET /api/rooms` trong `server/index.js`, thêm ô lọc số người trong `src/RoomsView.jsx` & `src/styles.css`, viết `tests/room-capacity-filter.test.js`, lưu `evidence/test-after-feature.txt`, commit `576b1c2`. | Kiểm tra `npm test` (40/40 pass), đọc `.gitignore` xác nhận đã loại trừ `node_modules/`, `.env` và file nhạy cảm, xác nhận commit `576b1c2`. |
+| 2 | Hãy review commit gần nhất (`HEAD`) trong repo hiện tại dựa trên yêu cầu tại `ex10/docs/feature-request.md`. QUY TẮC BẮT BUỘC: CHỈ ĐỌC VÀ PHÂN TÍCH... (Lượt A — cùng hội thoại) | Báo cáo 7 phát hiện kèm kiểm chứng read-only (số quá lớn báo sai lỗi, stale data khi API lỗi, mất focus outline, thiếu debounce/AbortController, dead code `filterRoomsByCapacity`, tham số query lặp, thiếu UI test/build). | Kiểm tra `git status` sạch (không sửa file), đối chiếu từng phát hiện với code thực tế và kết quả lệnh Node. |
+| 3 | Chạy Lượt B bằng subagent độc lập (ngữ cảnh hội thoại mới, không có lịch sử trước đó) với cùng prompt review ở Lần 2. | Báo cáo 6 nhóm phát hiện (bao phủ toàn bộ 7 vấn đề, bổ sung phân tích mâu thuẫn khi `rooms` rỗng + lỗi API và kiểm chứng crash `TypeError` trên `filterRoomsByCapacity([null], 8)`), thời gian ~4 phút 3 giây. | Đối chiếu với Lượt A, tổng hợp Bảng 1 và Bảng 2 trong `answers.md`, lưu nguyên văn vào `evidence/review-turn-a.md` và `evidence/review-turn-b.md`. |
+| 4 | Thực hiện trọn vẹn Bước 1 (kiểm chứng & sửa lỗi đã xác nhận, chạy test, lưu `evidence/test-after-fix.txt` & `evidence/git-summary.txt`, commit fix), Bước 2 (viết `answers.md`, `ai-log.md`, `evidence/`, commit docs), Bước 3 (kiểm tra `git status` và push lên GitHub). | Sửa toàn bộ lỗi xác nhận (`parseMinCapacity`, `RoomsView.jsx`, `styles.css`, `server/index.js`, xóa dead code, thêm test) trong commit `c3eb955`; chạy 40/40 test pass; viết `answers.md`, `ai-log.md`, `evidence/review-turn-a.md`, `evidence/review-turn-b.md`, commit và push lên GitHub. | Kiểm tra `npm test` (40/40 pass), kiểm tra `git status` không có `node_modules/` hay `.env`, xác nhận `git log` và kết quả `git push -u github --all`. |
 
-## Nhật ký thực hiện
+## 2. Một chỗ agent làm lệch hoặc làm thiếu
 
-### Bước 1: Khảo sát hiện trạng & chạy bộ test gốc
-- **Hành động:**
-  - Liệt kê cấu trúc thư mục dự án, kiểm tra trạng thái git (chưa khởi tạo repo).
-  - Đọc `package.json`, `.gitignore`, `server/db.js`, `server/index.js` và toàn bộ các file test (`tests/booking.api.test.js`, `tests/safety.api.test.js`, `tests/date.test.js`, `tests/server-helper.js`).
-  - Chạy `npm test` (`node --test`) và lưu kết quả gốc vào `evidence/test-before.txt`.
-- **Kết quả kiểm chứng:**
-  - 3 suites, **27/27 tests PASS**, 0 fail.
-  - Xác định server sử dụng `node:http` thuần (ESM) với 4 nhóm route lịch: `GET /api/bookings`, `POST /api/bookings`, `PATCH|POST /api/bookings/:id/cancel`, `PATCH /api/bookings/:id/reschedule`.
-
-### Bước 2: Viết bổ sung characterization tests & commit riêng phần test
-- **Hành động:**
-  - Cập nhật `.gitignore` bổ sung `.env`, `.env.*`, `*.key`, `*.pem`.
-  - Tạo file `tests/booking.characterization.test.js` bổ sung **5 trường hợp test giữ hành vi** cho các nhánh chưa có test (GET toàn bộ không lọc `owner` + `owner` không tồn tại; recurring trùng toàn bộ tuần & `weeks` không hợp lệ; `POST /cancel` body rỗng + hủy lại lịch đã hủy; `PATCH /cancel` `scope: 'following'` khi toàn bộ chuỗi đã qua; `PATCH /reschedule` JSON hỏng + kiểm tra payload trả về và dữ liệu lưu DB).
-  - Chạy `npm test` và lưu kết quả vào `evidence/test-after-adding.txt`.
-  - Khởi tạo git (`git init -b main`) và commit: `test: add characterization tests for booking routes` (`7dc3d59`).
-- **Kết quả kiểm chứng:**
-  - 4 suites, **32/32 tests PASS**, 0 fail.
-  - Không thay đổi bất kỳ dòng code production nào trong commit này.
-
-### Bước 3: Refactor tách phần lịch sang `server/bookings.js`
-- **Hành động:**
-  - Tạo `server/bookings.js` export hàm `handleBookingRoutes(request, response, url, send)` chứa nguyên vẹn logic của 4 nhóm route lịch từ `server/index.js`.
-  - Cập nhật `server/index.js` import và gọi `handleBookingRoutes(request, response, url, send)`, gỡ các import thừa đã chuyển sang `server/bookings.js`.
-  - Chạy `npm test` và lưu kết quả vào `evidence/test-after-refactor.txt`.
-  - Kiểm tra `git status --short` xác nhận không có file test nào bị chỉnh sửa.
-  - Commit: `refactor: extract booking routes to server/bookings.js` (`cb51443`).
-- **Kết quả kiểm chứng:**
-  - 4 suites, **32/32 tests PASS**, 0 fail.
-  - `git diff --stat HEAD~1 HEAD` chỉ gồm 3 file: `server/bookings.js`, `server/index.js`, `evidence/test-after-refactor.txt`.
-
-### Bước 4: Tổng hợp bằng chứng, viết `answers.md`, `ai-log.md` & đẩy lên GitHub
-- **Hành động:**
-  - Chạy `git log --oneline -n 5` và `git diff --stat HEAD~1 HEAD`, lưu vào `evidence/git-summary.txt`.
-  - Viết đầy đủ `answers.md` (bảng API chưa test, 5 case đã chọn, bảng so sánh test, danh sách file commit refactor, 5 hành vi lạ ghi nhận, checklist kiểm thử thủ công) và `ai-log.md`.
-  - Commit tài liệu: `docs: add answers.md, ai-log.md and test evidence`.
-  - Kiểm tra `git status`, cấu hình remote `github` và push toàn bộ branch lên GitHub.
+- **Lệch gì:** Ở lần triển khai đầu tiên (commit `576b1c2`), hàm `parseMinCapacity` gộp chung lỗi `!Number.isSafeInteger(value)` và `value < 1` nên nhập số quá lớn (ví dụ `99999999999999999999`) lại báo `"Số người dự họp phải lớn hơn 0"`; đồng thời `RoomsView.jsx` không chặn hiển thị danh sách phòng cũ / trạng thái rỗng khi `error` từ API xảy ra, và để dư hàm dead code `filterRoomsByCapacity`.
+- **Phát hiện bằng cách nào:** Phát hiện qua 2 lượt review độc lập (Lượt A cùng hội thoại và Lượt B hội thoại mới) kết hợp chạy lệnh kiểm chứng Node và gọi API thực tế (`startServer()`).
+- **Đã xử lý và kiểm lại ra sao:** Tách rõ thông báo lỗi `'Số người dự họp quá lớn'` vs `'Số người dự họp phải lớn hơn 0'`, xóa dead code `filterRoomsByCapacity`, thêm `AbortController` + debounce + xử lý `activeError` trong `RoomsView.jsx`, thêm `:focus-within` trong `styles.css`, từ chối tham số `minCapacity` bị lặp ở `server/index.js`, bổ sung test mới và chạy lại `npm test` đạt 40/40 pass (commit `c3eb955`, lưu tại `evidence/test-after-fix.txt`).
