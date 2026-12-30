@@ -1,21 +1,39 @@
 import {useEffect, useState} from 'react';
 import DateField from './DateField.jsx';
+import {parseMinCapacity} from './roomFilter.js';
 
 export default function RoomsView({onBookRoom}) {
   const [date, setDate] = useState('2027-03-15');
+  const [minCapacityInput, setMinCapacityInput] = useState('');
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const capacityFilter = parseMinCapacity(minCapacityInput);
+
   useEffect(() => {
+    if (!capacityFilter.valid) {
+      setLoading(false);
+      setError('');
+      return undefined;
+    }
+
     let cancelled = false;
     setLoading(true);
     setError('');
 
-    fetch(`/api/rooms?date=${encodeURIComponent(date)}`)
-      .then((response) => {
-        if (!response.ok) throw new Error('Không tải được danh sách phòng');
-        return response.json();
+    const params = new URLSearchParams({date});
+    if (capacityFilter.value !== null) {
+      params.set('minCapacity', String(capacityFilter.value));
+    }
+
+    fetch(`/api/rooms?${params.toString()}`)
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(data?.error || 'Không tải được danh sách phòng');
+        }
+        return Array.isArray(data) ? data : [];
       })
       .then((data) => {
         if (!cancelled) setRooms(data);
@@ -30,7 +48,9 @@ export default function RoomsView({onBookRoom}) {
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, capacityFilter.valid, capacityFilter.value]);
+
+  const activeError = !capacityFilter.valid ? capacityFilter.error : error;
 
   return (
     <section className="page-section">
@@ -44,12 +64,36 @@ export default function RoomsView({onBookRoom}) {
           className="date-pill"
           ariaLabel="Lọc theo ngày"
         />
+
+        <label className="capacity-filter">
+          <span className="capacity-filter-label">Số người:</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            className={`capacity-filter-input ${!capacityFilter.valid ? 'invalid' : ''}`}
+            value={minCapacityInput}
+            onChange={(event) => setMinCapacityInput(event.target.value)}
+            placeholder="Tất cả"
+            aria-label="Lọc theo số người dự họp"
+            aria-invalid={!capacityFilter.valid}
+          />
+        </label>
       </div>
 
-      {error && <p className="feedback error">{error}</p>}
+      {activeError && (
+        <p className="feedback error" role="alert">
+          {activeError}
+        </p>
+      )}
 
       {loading ? (
         <p className="muted-text">Đang tải danh sách phòng...</p>
+      ) : !capacityFilter.valid ? null : rooms.length === 0 ? (
+        <p className="muted-text">
+          {capacityFilter.value !== null
+            ? `Không có phòng nào chứa được từ ${capacityFilter.value} người.`
+            : 'Không có phòng họp nào.'}
+        </p>
       ) : (
         <div className="card-grid">
           {rooms.map((room) => {

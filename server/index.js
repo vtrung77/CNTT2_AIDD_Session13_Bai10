@@ -4,6 +4,7 @@ import {extname, join, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {handleBookingRoutes} from './bookings.js';
 import {db} from './db.js';
+import {parseMinCapacity} from '../src/roomFilter.js';
 
 const distDir = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
 const port = Number(process.env.PORT) || 5191;
@@ -73,7 +74,15 @@ createServer(async (request, response) => {
   }
   if (request.method === 'GET' && url.pathname === '/api/rooms') {
     const date = url.searchParams.get('date');
-    const rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();
+    const capacityFilter = parseMinCapacity(url.searchParams.get('minCapacity'));
+    if (!capacityFilter.valid) {
+      return send(response, 400, {error: capacityFilter.error});
+    }
+
+    const rooms =
+      capacityFilter.value !== null
+        ? db.prepare('SELECT * FROM rooms WHERE capacity >= ? ORDER BY id').all(capacityFilter.value)
+        : db.prepare('SELECT * FROM rooms ORDER BY id').all();
     if (!date) return send(response, 200, rooms);
 
     const slotStmt = db.prepare(
