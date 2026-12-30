@@ -14,7 +14,14 @@ export function parseMinCapacity(raw) {
     };
   }
   const value = Number(trimmed);
-  if (!Number.isSafeInteger(value) || value < 1) {
+  if (!Number.isSafeInteger(value)) {
+    return {
+      valid: false,
+      value: null,
+      error: 'Số người dự họp quá lớn',
+    };
+  }
+  if (value < 1) {
     return {
       valid: false,
       value: null,
@@ -22,10 +29,4 @@ export function parseMinCapacity(raw) {
     };
   }
   return {valid: true, value, error: ''};
-}
-
-export function filterRoomsByCapacity(rooms, minCapacity) {
-  if (!Array.isArray(rooms)) return [];
-  if (minCapacity === null || minCapacity === undefined) return rooms;
-  return rooms.filter((room) => Number(room.capacity) >= minCapacity);
 }

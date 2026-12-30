@@ -1,6 +1,6 @@
 import {after, before, describe, it} from 'node:test';
 import assert from 'node:assert/strict';
-import {filterRoomsByCapacity, parseMinCapacity} from '../src/roomFilter.js';
+import {parseMinCapacity} from '../src/roomFilter.js';
 import {startServer} from './server-helper.js';
 
 describe('roomFilter helpers', () => {
@@ -16,31 +16,25 @@ describe('roomFilter helpers', () => {
     assert.deepEqual(parseMinCapacity('1'), {valid: true, value: 1, error: ''});
   });
 
-  it('rejects negative numbers, zero, decimals, and non-numeric strings', () => {
-    for (const input of ['-1', '-8', '0', 'abc', '8a', '8.5', '1e2', '+8']) {
+  it('rejects negative numbers, decimals, and non-numeric strings', () => {
+    for (const input of ['-1', '-8', 'abc', '8a', '8.5', '1e2', '+8']) {
       const result = parseMinCapacity(input);
       assert.equal(result.valid, false, `expected ${input} to be invalid`);
       assert.equal(result.value, null);
-      assert.ok(result.error.length > 0);
+      assert.match(result.error, /số nguyên dương/i);
     }
   });
 
-  it('filters rooms by minimum capacity inclusively', () => {
-    const rooms = [
-      {id: 1, name: 'Phòng Sen', capacity: 6},
-      {id: 2, name: 'Phòng Trúc', capacity: 10},
-      {id: 3, name: 'Phòng Mai', capacity: 20},
-    ];
-    assert.equal(filterRoomsByCapacity(rooms, null).length, 3);
-    assert.deepEqual(
-      filterRoomsByCapacity(rooms, 8).map((r) => r.name),
-      ['Phòng Trúc', 'Phòng Mai'],
-    );
-    assert.deepEqual(
-      filterRoomsByCapacity(rooms, 10).map((r) => r.name),
-      ['Phòng Trúc', 'Phòng Mai'],
-    );
-    assert.deepEqual(filterRoomsByCapacity(rooms, 25), []);
+  it('rejects zero and overly large integers with distinct messages', () => {
+    const zeroResult = parseMinCapacity('0');
+    assert.equal(zeroResult.valid, false);
+    assert.equal(zeroResult.value, null);
+    assert.match(zeroResult.error, /lớn hơn 0/i);
+
+    const hugeResult = parseMinCapacity('99999999999999999999');
+    assert.equal(hugeResult.valid, false);
+    assert.equal(hugeResult.value, null);
+    assert.match(hugeResult.error, /quá lớn/i);
   });
 });
 
@@ -99,13 +93,21 @@ describe('GET /api/rooms capacity filter', () => {
     assert.deepEqual(mai.bookedSlots, []);
   });
 
-  it('returns 400 with error message for negative numbers, zero, or letters', async () => {
+  it('returns 400 with accurate error messages for invalid, huge, or duplicate minCapacity', async () => {
     for (const badValue of ['-5', 'abc', '0', '8.5']) {
       const res = await server.api(`/api/rooms?minCapacity=${encodeURIComponent(badValue)}`);
       assert.equal(res.status, 400, `expected 400 for minCapacity=${badValue}`);
       assert.equal(typeof res.body.error, 'string');
       assert.ok(res.body.error.length > 0);
     }
+
+    const hugeRes = await server.api('/api/rooms?minCapacity=99999999999999999999');
+    assert.equal(hugeRes.status, 400);
+    assert.match(hugeRes.body.error, /quá lớn/i);
+
+    const dupRes = await server.api('/api/rooms?minCapacity=8&minCapacity=abc');
+    assert.equal(dupRes.status, 400);
+    assert.match(dupRes.body.error, /lặp lại/i);
 
     const health = await server.api('/api/health');
     assert.equal(health.status, 200);

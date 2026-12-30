@@ -1,9 +1,13 @@
 === git log --oneline -n 5 ===
+576b1c2 feat: add room capacity filter
+1c6c734 docs: add answers.md, ai-log.md and test evidence
 cb51443 refactor: extract booking routes to server/bookings.js
 7dc3d59 test: add characterization tests for booking routes
 
-=== git diff --stat HEAD~1 HEAD ===
- evidence/test-after-refactor.txt |  52 +++++++++
- server/bookings.js               | 239 +++++++++++++++++++++++++++++++++++++++
- server/index.js                  | 205 +--------------------------------
- 3 files changed, 294 insertions(+), 202 deletions(-)
+=== git diff --stat HEAD ===
+ server/index.js                    |  6 +++-
+ src/RoomsView.jsx                  | 57 +++++++++++++++++++++-----------------
+ src/roomFilter.js                  | 15 +++++-----
+ src/styles.css                     |  5 ++++
+ tests/room-capacity-filter.test.js | 44 +++++++++++++++--------------
+ 5 files changed, 72 insertions(+), 55 deletions(-)

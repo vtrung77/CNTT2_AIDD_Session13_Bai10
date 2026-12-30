@@ -124,6 +124,11 @@ body {
   padding: 2px 0;
 }
 
+.capacity-filter:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(179, 18, 27, 0.15);
+}
+
 .capacity-filter:has(.capacity-filter-input.invalid) {
   border-color: var(--primary);
 }

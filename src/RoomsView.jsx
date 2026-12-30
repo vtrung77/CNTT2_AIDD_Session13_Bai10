@@ -18,35 +18,40 @@ export default function RoomsView({onBookRoom}) {
       return undefined;
     }
 
-    let cancelled = false;
-    setLoading(true);
-    setError('');
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setLoading(true);
+      setError('');
 
-    const params = new URLSearchParams({date});
-    if (capacityFilter.value !== null) {
-      params.set('minCapacity', String(capacityFilter.value));
-    }
+      const params = new URLSearchParams({date});
+      if (capacityFilter.value !== null) {
+        params.set('minCapacity', String(capacityFilter.value));
+      }
 
-    fetch(`/api/rooms?${params.toString()}`)
-      .then(async (response) => {
-        const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(data?.error || 'Không tải được danh sách phòng');
-        }
-        return Array.isArray(data) ? data : [];
-      })
-      .then((data) => {
-        if (!cancelled) setRooms(data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      fetch(`/api/rooms?${params.toString()}`, {signal: controller.signal})
+        .then(async (response) => {
+          const data = await response.json().catch(() => null);
+          if (!response.ok) {
+            throw new Error(data?.error || 'Không tải được danh sách phòng');
+          }
+          return Array.isArray(data) ? data : [];
+        })
+        .then((data) => {
+          setRooms(data);
+        })
+        .catch((err) => {
+          if (err.name === 'AbortError') return;
+          setRooms([]);
+          setError(err.message);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+    }, capacityFilter.value === null ? 0 : 150);
 
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [date, capacityFilter.valid, capacityFilter.value]);
 
@@ -88,7 +93,7 @@ export default function RoomsView({onBookRoom}) {
 
       {loading ? (
         <p className="muted-text">Đang tải danh sách phòng...</p>
-      ) : !capacityFilter.valid ? null : rooms.length === 0 ? (
+      ) : activeError ? null : rooms.length === 0 ? (
         <p className="muted-text">
           {capacityFilter.value !== null
             ? `Không có phòng nào chứa được từ ${capacityFilter.value} người.`
