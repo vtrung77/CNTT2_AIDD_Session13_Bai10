@@ -1,0 +1,9 @@
+=== git log --oneline -n 5 ===
+cb51443 refactor: extract booking routes to server/bookings.js
+7dc3d59 test: add characterization tests for booking routes
+
+=== git diff --stat HEAD~1 HEAD ===
+ evidence/test-after-refactor.txt |  52 +++++++++
+ server/bookings.js               | 239 +++++++++++++++++++++++++++++++++++++++
+ server/index.js                  | 205 +--------------------------------
+ 3 files changed, 294 insertions(+), 202 deletions(-)
