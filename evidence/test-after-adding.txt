@@ -1,0 +1,52 @@
+
+> test
+> node --test
+
+▶ Booking API
+  ✔ creates a single booking and reflects it in bookings and room availability (45.6408ms)
+  ✔ rejects invalid booking payloads with 400 (51.7408ms)
+  ✔ rejects overlapping bookings in the same room but allows adjacent slots and other rooms (66.9362ms)
+  ✔ handles weekly recurring bookings, validation, and partial conflicts (45.3759ms)
+  ✔ cancels a booking by status and frees the slot for re-booking (66.0583ms)
+  ✔ cancels following occurrences in a weekly series (51.7781ms)
+  ✔ returns 404 when cancelling a non-existent booking (15.9077ms)
+  ✔ (1) allows cancelling a booking that starts in the future (46.0251ms)
+  ✔ (2) rejects cancelling a booking that has already started or passed with 409 and Vietnamese message, keeping status booked (108.7833ms)
+  ✔ (3) cancelling following occurrences only cancels unstarted occurrences (61.6296ms)
+  ✔ returns 404 when rescheduling a non-existent booking (15.6375ms)
+  ✔ rejects invalid time ranges when rescheduling with 400 (92.2744ms)
+  ✔ rejects rescheduling a cancelled booking with 409 and keeps original times (61.4001ms)
+  ✔ rejects rescheduling a past or ongoing booking with 409 and keeps original times (80.0346ms)
+✔ Booking API (1439.4912ms)
+▶ Booking API characterization tests
+  ✔ lists all bookings across owners sorted by date/startTime/id and returns empty array for unknown owner (55.7755ms)
+  ✔ rejects recurring bookings when all weeks conflict or weeks is out of range/non-integer (77.214ms)
+  ✔ supports POST /api/bookings/:id/cancel with empty body and handles re-cancelling an already cancelled future booking (55ms)
+  ✔ returns 409 when cancelling following occurrences of a series that has already started or passed (47.1492ms)
+  ✔ returns 400 on malformed JSON for reschedule and returns exact payload + persists updated time on valid reschedule (78.4228ms)
+✔ Booking API characterization tests (958.3001ms)
+▶ date helpers
+  ✔ formatDateVN converts YYYY-MM-DD to DD/MM/YYYY (1.6759ms)
+  ✔ formatDateVN handles empty or non-ISO values gracefully (9.3202ms)
+  ✔ addDaysISO adds days across month and year boundaries (3.8239ms)
+  ✔ generateWeeklyDates returns weekly ISO dates for the given week count (23.1173ms)
+  ✔ isBookingNotStarted checks future date and same-day start time (0.6874ms)
+  ✔ isValidTimeRange validates HH:MM format and endTime > startTime (0.4797ms)
+  ✔ reads the current time as Vietnam time on any machine (24.7662ms)
+✔ date helpers (81.057ms)
+▶ Booking API safety
+  ✔ answers 400 and stays alive on broken JSON (44.5619ms)
+  ✔ rejects a title made of spaces only (10.301ms)
+  ✔ rejects a date that does not exist (6.9098ms)
+  ✔ rejects a room that does not exist (6.1795ms)
+  ✔ moves a booking to a free time (33.0177ms)
+  ✔ refuses to move a booking onto another one (49.3248ms)
+✔ Booking API safety (758.902ms)
+ℹ tests 32
+ℹ suites 4
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1694.2842
